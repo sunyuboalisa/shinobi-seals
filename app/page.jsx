@@ -1,5 +1,7 @@
 'use client';
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { cards, counters, countersTarget, linkEffect, chakraLimit, distanceBetween, removableZones, roster, seatOrder, nextAlly, squads, teams } from '../game.mjs';
@@ -69,21 +71,21 @@ function GalleryPortrait({ role }) {
 function Portrait({ role, className }) {
   if (role.portrait.startsWith('pack-')) {
     return <span className={className + ' bust'}>
-      <Image src={`/busts/${role.portrait}.webp`} alt={role.name + '立绘'} fill sizes="180px" unoptimized />
+      <Image src={`${basePath}/busts/${role.portrait}.webp`} alt={role.name + '立绘'} fill sizes="180px" unoptimized />
     </span>;
   }
   if (busts.has(role.portrait) && (className === 'character-art' || (className === 'hero-art' && !role.standee))) {
     return <span className={className + ' bust'}>
-      <Image src={`/busts/${role.portrait}.webp`} alt={role.name + '立绘'} fill sizes="180px" unoptimized />
+      <Image src={`${basePath}/busts/${role.portrait}.webp`} alt={role.name + '立绘'} fill sizes="180px" unoptimized />
     </span>;
   }
   if (role.standee && className === 'hero-art') {
     return <span className="hero-art standee">
-      <Image src={`/standees/${role.portrait}.png`} alt={role.name + '立绘'} fill sizes="160px" unoptimized />
+      <Image src={`${basePath}/standees/${role.portrait}.png`} alt={role.name + '立绘'} fill sizes="160px" unoptimized />
     </span>;
   }
   return <span className={className}>
-    <Image src={`/portraits/${role.portrait}.webp`} alt="" fill sizes="(max-width: 620px) 44vw, 180px" unoptimized />
+    <Image src={`${basePath}/portraits/${role.portrait}.webp`} alt="" fill sizes="(max-width: 620px) 44vw, 180px" unoptimized />
   </span>;
 }
 
@@ -262,7 +264,7 @@ export default function GamePage() {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch('/api/game', {
+      const response = await fetch(basePath + '/api/game', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: current?.id, revision: current?.revision, ...action }),
@@ -602,7 +604,7 @@ export default function GamePage() {
         </TeamFilters>
         <div className="roster-options" ref={rosterScrollRef}>
           {!draftOptions.length && <p className="empty-roster">
-            <Image src="/busts/pack-153.webp" width={70} height={70} alt="" unoptimized />
+            <Image src={basePath + "/busts/pack-153.webp"} width={70} height={70} alt="" unoptimized />
             没有符合条件的忍者
             <button onClick={() => { setQuery(''); setRosterTeam(null); }}>清空筛选</button>
           </p>}
