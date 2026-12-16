@@ -1,0 +1,98 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: shinobi-build-{{ .Values.revision | trunc 10 }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      initContainers:
+        - name: download
+          image: curlimages/curl:8.17.0
+          command: [curl, -fsSL, --retry, "3", --max-time, "120", -o, /tmp/src.tgz, "https://codeload.github.com/sunyuboalisa/shinobi-seals/tar.gz/{{ .Values.revision }}"]
+          volumeMounts:
+            - {name: source, mountPath: /tmp}
+          env: &network
+            - {name: HTTP_PROXY, value: {{ .Values.proxy | quote }}}
+            - {name: HTTPS_PROXY, value: {{ .Values.proxy | quote }}}
+            - {name: http_proxy, value: {{ .Values.proxy | quote }}}
+            - {name: https_proxy, value: {{ .Values.proxy | quote }}}
+            - {name: NO_PROXY, value: &direct "localhost,127.0.0.1,registry.kind.internal,registry.kind.internal:5000,.svc,.cluster.local"}
+            - {name: no_proxy, value: *direct}
+        - name: compile
+          image: node:22-alpine
+          env: *network
+          command: [sh, -ec]
+          args:
+            - |
+              mkdir /src
+              cd /src
+              tar --strip-components=1 -xzf /tmp/src.tgz
+              npm ci --no-audit --no-fund
+              NEXT_TELEMETRY_DISABLED=1 CONTAINER_BUILD=1 NEXT_PUBLIC_BASE_PATH=/shinobi-seals npm run build
+              mkdir -p /out/root/app /out/root/tmp
+              chmod 1777 /out/root/tmp
+              cp -R .next-release/standalone/. /out/root/app/
+              cp -R .next-release/static /out/root/app/.next-release/
+              cp -R public /out/root/app/
+              for f in /usr/local/bin/node /lib/ld-musl-*.so.1 /usr/lib/libstdc++.so.6 /usr/lib/libgcc_s.so.1 /etc/ssl/certs/ca-certificates.crt; do
+                mkdir -p "/out/root$(dirname "$f")"
+                cp -L "$f" "/out/root$f"
+              done
+              cp -L /lib/libc.musl-*.so.1 /out/root/lib/
+              chroot /out/root /usr/local/bin/node --version
+              cat >/out/Dockerfile <<'RUNTIME'
+              FROM scratch
+              COPY root/ /
+              ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=8766
+              WORKDIR /app
+              USER 1000:1000
+              ENTRYPOINT ["/usr/local/bin/node","server.js"]
+              RUNTIME
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          volumeMounts:
+            - {name: source, mountPath: /tmp}
+            - {name: output, mountPath: /out}
+        - name: registry-config
+          image: node:22-alpine
+          command: [sh, -ec]
+          args:
+            - |
+              sed 's/alisa-registry\.cpolar\.top/registry.kind.internal:5000/g' /auth/config.json >/config/config.json
+          volumeMounts:
+            - {name: auth, mountPath: /auth, readOnly: true}
+            - {name: config, mountPath: /config}
+      containers:
+        - name: publish
+          image: gcr.io/kaniko-project/executor:v1.23.2
+          env: *network
+          args:
+            - --context=dir:///out
+            - --dockerfile=/out/Dockerfile
+            - --destination=registry.kind.internal:5000/shinobi-seals:git-{{ .Values.revision }}
+            - --registry-certificate=registry.kind.internal:5000=/registry-ca/ca.crt
+            - --digest-file=/dev/termination-log
+            - --push-retry=3
+          volumeMounts:
+            - {name: output, mountPath: /out}
+            - {name: config, mountPath: /kaniko/.docker, readOnly: true}
+            - {name: ca, mountPath: /registry-ca/ca.crt, readOnly: true}
+      volumes:
+        - name: source
+          emptyDir: {}
+        - name: output
+          emptyDir: {}
+        - name: config
+          emptyDir: {medium: Memory}
+        - name: auth
+          secret:
+            secretName: alisa-registry
+            items:
+              - {key: .dockerconfigjson, path: config.json}
+        - name: ca
+          hostPath: {path: /etc/containerd/certs.d/registry.kind.internal:5000/ca.crt, type: File}

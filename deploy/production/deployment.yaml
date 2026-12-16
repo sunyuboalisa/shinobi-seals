@@ -13,7 +13,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
-        - name: shinobi-registry
+        - name: alisa-registry
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

@@ -11,7 +11,4 @@ spec:
     targetRevision: main
   destination:
     server: https://kubernetes.default.svc
-    namespace: shinobi-seals
-  syncPolicy:
-    syncOptions:
-      - CreateNamespace=true
+    namespace: alisa-infra
