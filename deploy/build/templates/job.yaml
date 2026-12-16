@@ -1,13 +1,14 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: shinobi-build-{{ .Values.revision | trunc 10 }}
+  name: shinobi-build-{{ .Values.revision | trunc 10 }}-r2
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 1800
   template:
     spec:
       restartPolicy: Never
+      dnsPolicy: Default
       automountServiceAccountToken: false
       initContainers:
         - name: download
