@@ -1,11 +1,13 @@
 'use client';
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const storageKey = 'shinobi-lan-room';
 
 async function requestRoom(payload) {
-  const response = await fetch('/api/rooms', {
+  const response = await fetch(basePath + '/api/rooms', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
