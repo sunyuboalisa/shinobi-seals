@@ -20,7 +20,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: game
-          image: registry.kind.internal:5000/shinobi-seals:git-635fd6627bdec1f08a6dea35ec1f6afb138dd63c
+          image: registry.kind.internal:5000/shinobi-seals:git-635fd6627bdec1f08a6dea35ec1f6afb138dd63c@sha256:027eddcfee75a8432d6aeb66e3167f5a06ebafc1aabf2a7c99238af90cfa9cea
           ports:
             - {name: http, containerPort: 8766}
           readinessProbe:
